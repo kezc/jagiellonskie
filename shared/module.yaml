@@ -12,11 +12,22 @@ dependencies:
   - $compose.hotReload.runtimeApi
   - $libs.androidx.lifecycle.viewmodel.compose
   - $libs.androidx.lifecycle.runtime.compose
+  - $kotlin.serialization.json
+  - bom: $libs.supabase.bom
+  - $libs.supabase.postgrest
+  - $libs.supabase.auth
+  - $libs.supabase.realtime
 
 dependencies@android:
   - $compose.uiTooling
+  - $libs.ktor.client.okhttp
+
+dependencies@wasmJs:
+  - $libs.ktor.client.js
 
 settings:
+  kotlin:
+    serialization: enabled
   compose:
     enabled: true
     resources:
