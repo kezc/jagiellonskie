@@ -38,8 +38,15 @@ if command -v wasm-opt >/dev/null 2>&1; then
   BEFORE_BYTES=$(wc -c < "$PWA_DIR/webApp.wasm" | tr -d ' ')
   TMP_WASM="$PWA_DIR/webApp.opt.wasm"
   if wasm-opt -Oz \
-      --all-features \
-      --closed-world \
+      --enable-gc \
+      --enable-reference-types \
+      --enable-exception-handling \
+      --enable-bulk-memory \
+      --enable-nontrapping-float-to-int \
+      --enable-sign-ext \
+      --enable-simd \
+      --enable-mutable-globals \
+      --enable-multivalue \
       "$PWA_DIR/webApp.wasm" -o "$TMP_WASM"; then
     mv "$TMP_WASM" "$PWA_DIR/webApp.wasm"
     AFTER_BYTES=$(wc -c < "$PWA_DIR/webApp.wasm" | tr -d ' ')
