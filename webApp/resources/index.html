@@ -15,6 +15,97 @@
     <link rel="manifest" href="./manifest.json">
     <title>Jagiellońskie — Zakupy i Przepisy</title>
     <link type="text/css" rel="stylesheet" href="styles.css">
+    <script>
+        (() => {
+            const errors = [];
+            let overlay = null;
+
+            const formatError = (value) => {
+                if (value instanceof Error) {
+                    return [value.name + ": " + value.message, value.stack].filter(Boolean).join("\n");
+                }
+                if (typeof value === "object" && value !== null) {
+                    try { return JSON.stringify(value, null, 2); } catch (_) { return String(value); }
+                }
+                return String(value);
+            };
+
+            const showErrorOverlay = (source, detail) => {
+                errors.push("[" + source + "] " + detail);
+                const render = () => {
+                    if (!document.body) return;
+                    if (!overlay) {
+                        overlay = document.createElement("div");
+                        overlay.id = "pwa-error-overlay";
+                        overlay.style.cssText =
+                            "position:fixed;inset:0;z-index:99999;overflow:auto;-webkit-overflow-scrolling:touch;" +
+                            "background:#121412;color:#F8F7F4;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;" +
+                            "padding:calc(env(safe-area-inset-top,16px) + 16px) 16px calc(env(safe-area-inset-bottom,16px) + 16px);" +
+                            "user-select:text;-webkit-user-select:text;box-sizing:border-box;";
+                        overlay.innerHTML =
+                            '<div style="font:600 16px/1.3 system-ui,-apple-system,sans-serif;margin-bottom:8px;color:#FF8A80;">Błąd uruchamiania aplikacji</div>' +
+                            '<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;">' +
+                            '<button id="pwa-err-reload" style="padding:8px 12px;border:0;border-radius:8px;background:#2D6A4F;color:#fff;font:500 13px system-ui,-apple-system,sans-serif;">Odśwież</button>' +
+                            '<button id="pwa-err-reset" style="padding:8px 12px;border:1px solid #555;border-radius:8px;background:transparent;color:#F8F7F4;font:500 13px system-ui,-apple-system,sans-serif;">Wyczyść cache i odśwież</button>' +
+                            '</div>' +
+                            '<pre id="pwa-err-log" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:12px;background:#1E211E;border-radius:8px;"></pre>';
+                        document.body.appendChild(overlay);
+                        document.getElementById("pwa-err-reload").onclick = () => location.reload();
+                        document.getElementById("pwa-err-reset").onclick = async () => {
+                            try {
+                                if ("serviceWorker" in navigator) {
+                                    const regs = await navigator.serviceWorker.getRegistrations();
+                                    await Promise.all(regs.map((r) => r.unregister()));
+                                }
+                                if ("caches" in window) {
+                                    const keys = await caches.keys();
+                                    await Promise.all(keys.map((k) => caches.delete(k)));
+                                }
+                            } catch (_) {}
+                            location.reload();
+                        };
+                    }
+                    const meta = "UA: " + navigator.userAgent + "\nViewport: " + innerWidth + "x" + innerHeight + " @" + devicePixelRatio + "x" +
+                        " | SW: " + (("serviceWorker" in navigator && navigator.serviceWorker.controller) ? "active" : "none");
+                    document.getElementById("pwa-err-log").textContent = meta + "\n\n" + errors.join("\n\n");
+                };
+                if (document.body) render();
+                else window.addEventListener("DOMContentLoaded", render, { once: true });
+            };
+
+            window.addEventListener("error", (event) => {
+                const loc = event.filename ? " (" + event.filename + ":" + event.lineno + ":" + event.colno + ")" : "";
+                const detail = event.error ? formatError(event.error) : (event.message || "Unknown script error") + loc;
+                showErrorOverlay("error", detail);
+            });
+
+            window.addEventListener("unhandledrejection", (event) => {
+                showErrorOverlay("unhandledrejection", formatError(event.reason));
+            });
+
+            window.addEventListener("webglcontextlost", (event) => {
+                showErrorOverlay("webglcontextlost", "WebGL context lost: " + (event.statusMessage || "no details"));
+            }, true);
+
+            // Compose mounts its <canvas> inside a Shadow DOM where webglcontextlost does not bubble;
+            // hook getContext so we catch context loss or null WebGL2 contexts directly.
+            const origGetContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+                const ctx = origGetContext.call(this, type, attrs);
+                if (typeof type === "string" && type.startsWith("webgl")) {
+                    if (!ctx) {
+                        showErrorOverlay("webgl", "getContext('" + type + "') returned null (" + this.width + "x" + this.height + ")");
+                    } else if (!this.__pwaWebglHooked) {
+                        this.__pwaWebglHooked = true;
+                        this.addEventListener("webglcontextlost", (e) => {
+                            showErrorOverlay("webglcontextlost", "Canvas " + type + " context lost (" + this.width + "x" + this.height + "): " + (e.statusMessage || "no details"));
+                        });
+                    }
+                }
+                return ctx;
+            };
+        })();
+    </script>
     <!-- Loaded synchronously in <head> so window.pwaStartupGate exists before
          the Wasm app runs. Do NOT add async or defer here. -->
     <script type="application/javascript" src="registerServiceWorker.js"></script>
