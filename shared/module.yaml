@@ -27,8 +27,16 @@ dependencies@android:
 
 test-dependencies:
   - $libs.kotlinx.coroutines.test
+  - $libs.ktor.client.mock
+  - $kotlin.serialization.json
+  - bom: $libs.supabase.bom
+  - $libs.supabase.auth
+  - $libs.supabase.postgrest
+  - $libs.supabase.realtime
 
 settings:
+  kotlin:
+    serialization: enabled
   compose:
     enabled: true
     resources:

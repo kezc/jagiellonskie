@@ -19,6 +19,7 @@ supabase-auth = { module = "io.github.jan-tennert.supabase:auth-kt" }
 supabase-realtime = { module = "io.github.jan-tennert.supabase:realtime-kt" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 store5 = { module = "org.mobilenativefoundation.store:store5", version.ref = "store5" }
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 metro-compiler = { module = "dev.zacsweers.metro:compiler", version.ref = "metro" }
