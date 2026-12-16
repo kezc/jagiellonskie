@@ -11,24 +11,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -37,6 +41,23 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val passwordState = rememberTextFieldState(initialText = state.password)
+    val currentPassword by rememberUpdatedState(state.password)
+
+    LaunchedEffect(passwordState) {
+        snapshotFlow { passwordState.text.toString() }
+            .collect { text ->
+                if (text != currentPassword) {
+                    viewModel.onPasswordChanged(text)
+                }
+            }
+    }
+
+    LaunchedEffect(state.password) {
+        if (passwordState.text.toString() != state.password) {
+            passwordState.setTextAndPlaceCursorAtEnd(state.password)
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -92,20 +113,21 @@ fun LoginScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    OutlinedTextField(
-                        value = state.password,
-                        onValueChange = viewModel::onPasswordChanged,
+                    OutlinedSecureTextField(
+                        state = passwordState,
                         label = { Text("Hasło") },
-                        singleLine = true,
                         enabled = !state.isLoading,
-                        visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done,
                         ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { viewModel.signIn() },
-                        ),
+                        onKeyboardAction = {
+                            val currentText = passwordState.text.toString()
+                            if (currentText != state.password) {
+                                viewModel.onPasswordChanged(currentText)
+                            }
+                            viewModel.signIn()
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
