@@ -1,0 +1,18 @@
+product:
+  type: kmp/lib
+  platforms: [ android, wasmJs ]
+
+dependencies:
+  - //core/domain
+  - $compose.runtime
+  - $compose.foundation
+  - $compose.material3
+  - $compose.ui
+  - $compose.preview
+
+dependencies@android:
+  - $compose.uiTooling
+
+settings:
+  compose:
+    enabled: true

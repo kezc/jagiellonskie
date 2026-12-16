@@ -1,4 +1,4 @@
-package com.wojtek.jagiellonskie.supabase
+package com.wojtek.jagiellonskie.data.supabase
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth

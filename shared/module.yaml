@@ -2,7 +2,16 @@ product:
   type: kmp/lib
   platforms: [ android, wasmJs ]
 
+apply:
+  - //templates/metro.module-template.yaml
+
 dependencies:
+  - //core/domain
+  - //core/data
+  - //core/ui
+  - //feature/auth
+  - //feature/shopping
+  - //feature/recipes
   - $compose.runtime
   - $compose.foundation
   - $compose.material3
@@ -12,22 +21,14 @@ dependencies:
   - $compose.hotReload.runtimeApi
   - $libs.androidx.lifecycle.viewmodel.compose
   - $libs.androidx.lifecycle.runtime.compose
-  - $kotlin.serialization.json
-  - bom: $libs.supabase.bom
-  - $libs.supabase.postgrest
-  - $libs.supabase.auth
-  - $libs.supabase.realtime
 
 dependencies@android:
   - $compose.uiTooling
-  - $libs.ktor.client.okhttp
 
-dependencies@wasmJs:
-  - $libs.ktor.client.js
+test-dependencies:
+  - $libs.kotlinx.coroutines.test
 
 settings:
-  kotlin:
-    serialization: enabled
   compose:
     enabled: true
     resources:

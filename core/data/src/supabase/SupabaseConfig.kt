@@ -1,4 +1,4 @@
-package com.wojtek.jagiellonskie.supabase
+package com.wojtek.jagiellonskie.data.supabase
 
 expect val defaultLocalSupabaseUrl: String
 

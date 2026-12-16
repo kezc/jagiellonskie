@@ -1,4 +1,10 @@
 modules:
   - androidApp
+  - core/data
+  - core/domain
+  - core/ui
+  - feature/auth
+  - feature/recipes
+  - feature/shopping
   - shared
   - webApp

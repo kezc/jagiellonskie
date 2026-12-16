@@ -1,0 +1,29 @@
+product:
+  type: kmp/lib
+  platforms: [ android, wasmJs ]
+
+apply:
+  - //templates/metro.module-template.yaml
+
+dependencies:
+  - //core/domain
+  - $libs.kotlinx.coroutines.core
+  - $kotlin.serialization.json
+  - $libs.store5
+  - bom: $libs.supabase.bom
+  - $libs.supabase.postgrest
+  - $libs.supabase.auth
+  - $libs.supabase.realtime
+
+dependencies@android:
+  - $libs.ktor.client.okhttp
+
+dependencies@wasmJs:
+  - $libs.ktor.client.js
+
+test-dependencies:
+  - $libs.kotlinx.coroutines.test
+
+settings:
+  kotlin:
+    serialization: enabled

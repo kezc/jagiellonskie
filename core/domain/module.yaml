@@ -1,0 +1,12 @@
+product:
+  type: kmp/lib
+  platforms: [ android, wasmJs ]
+
+apply:
+  - //templates/metro.module-template.yaml
+
+dependencies:
+  - $libs.kotlinx.coroutines.core
+
+test-dependencies:
+  - $libs.kotlinx.coroutines.test

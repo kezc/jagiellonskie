@@ -1,0 +1,23 @@
+product:
+  type: kmp/lib
+  platforms: [ android, wasmJs ]
+
+apply:
+  - //templates/metro.module-template.yaml
+
+dependencies:
+  - //core/domain
+  - //core/ui
+  - $compose.runtime
+  - $compose.foundation
+  - $compose.material3
+  - $compose.ui
+  - $libs.androidx.lifecycle.viewmodel.compose
+  - $libs.androidx.lifecycle.runtime.compose
+
+test-dependencies:
+  - $libs.kotlinx.coroutines.test
+
+settings:
+  compose:
+    enabled: true

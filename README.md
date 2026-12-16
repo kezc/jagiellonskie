@@ -1,29 +1,38 @@
-This is a Kotlin Multiplatform project targeting Android, Web, built with
-the [Kotlin Toolchain](https://kotlin-toolchain.org/dev/).
+# Jagiellońskie — Domowe zarządzanie (Zakupy i Przepisy)
 
-- [/androidApp](./androidApp) contains the Android application.
-- [/shared](./shared) holds the code shared across your applications — Compose UI, business logic, and platform-specific
-  implementations. [src](./shared/src) is for common code; the sibling `src@<platform>` folders (for example
-  `src@android`) hold code compiled only for the platform named in the folder.
-- [/webApp](./webApp) contains the web application, compiled to WebAssembly with Kotlin/Wasm.
+Aplikacja Kotlin Multiplatform (**Android + WebAssembly**) dla 2-osobowego gospodarstwa domowego z aktualizacjami w czasie rzeczywistym (**Supabase Realtime**) oraz trwałym cache offline (**Store5 `5.1.0-beta01`**). Interfejs w języku polskim.
 
-The `kotlin` (macOS/Linux) and `kotlin.bat` (Windows) scripts in the project root are self-bootstrapping wrappers for
-the Kotlin Toolchain: they download the pinned toolchain version on first use, so no separate installation is required.
-Build the whole project with `./kotlin build`.
+## Funkcjonalności
 
-### Running
+- **Logowanie (2 prywatne konta)**: e-mail + hasło przez Supabase Auth, wyłączona publiczna rejestracja (`enable_signup = false`), RLS ograniczony do zalogowanych użytkowników.
+- **Lista zakupów (Realtime + Offline)**: szybkie dodawanie produktów z opcjonalną ilością, jednostką i kategorią, odhaczanie z sekcją *Kupione*, grupowanie/filtrowanie po kategoriach, przycisk *Wyczyść kupione* i synchronizacja na żywo między urządzeniami.
+- **Przepisy z linkami i składnikami**: zapisywanie przepisów z linkiem do YouTube lub strony www (otwieranie jednym kliknięciem), notatkami i ustrukturyzowanymi składnikami (ilość, jednostka, kategoria) oraz szybkim dodawaniem wybranych składników bezpośrednio do listy zakupów.
+- **Gotowość pod PWA**: trwały cache w `localStorage`, przywracanie sesji offline, odświeżanie przy zdarzeniach `visibilitychange` / `online` oraz adaptacyjny układ (`NavigationBar` / `NavigationRail`).
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also run each module from the
-command line:
+## Architektura modułów
 
-- Android app: `./kotlin run -m androidApp`
-- Web app: `./kotlin run -m webApp`
+- [`core/domain`](./core/domain) — czyste modele domenowe, polskie kategorie, interfejsy repozytoriów, przypadki użycia (`AddRecipeIngredientsToShoppingListUseCase`, `RecipeUrlParser`, `QuantityFormatter`). Zero zależności od Compose, Supabase i Store5.
+- [`core/data`](./core/data) — konfiguracja Supabase (`Auth`, `Postgrest`, `Realtime`), DTO + mappery, `Store5 MutableStore`, trwały `SourceOfTruth` i `Bookkeeper` (pliki JSON na Androidzie / `localStorage` w WasmJs), `ShoppingRealtimeSync`, `RecipeRealtimeSync`, implementacje repozytoriów.
+- [`core/ui`](./core/ui) — motyw Material 3, lekkie wektorowe ikony (`AppIcons`), wspólne komponenty UI (`SyncStatusBadge`, `CategorySelectorRow`, `EmptyStatePanel`).
+- [`feature/auth`](./feature/auth) — ekran i logika logowania.
+- [`feature/shopping`](./feature/shopping) — ekran listy zakupów i `ShoppingListViewModel`.
+- [`feature/recipes`](./feature/recipes) — lista, szczegóły, edytor przepisów oraz dialog dodawania składników do listy zakupów.
+- [`shared`](./shared) — Composition Root z **Metro `1.6.1`** (`@DependencyGraph(AppScope::class)` w `AppGraph`, konfiguracja w [`templates/metro.module-template.yaml`](./templates/metro.module-template.yaml)), bramka logowania, adaptacyjna nawigacja, hooki cyklu życia (`AppResumeEffect`).
+- [`androidApp`](./androidApp) i [`webApp`](./webApp) — cienkie punkty startowe dla Androida i WebAssembly.
 
-### Testing
+## Konfiguracja Supabase
 
-Run the project's tests with `./kotlin test`, or `./kotlin test -m <module>` for a single module.
+1. Zastosuj migrację z [`supabase/migrations/20261216114700_create_home_management_tables.sql`](./supabase/migrations/20261216114700_create_home_management_tables.sql):
+   ```bash
+   supabase db push
+   ```
+2. W panelu Supabase (**Authentication → Providers / Settings**):
+   - Wyłącz opcję **Allow new users to sign up** (`enable_signup = false`).
+   - Utwórz ręcznie 2 konta użytkowników (e-mail + hasło) w **Authentication → Users**.
 
----
+## Budowanie, uruchamianie i testy
 
-Learn more
-about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html), [Kotlin Toolchain](https://kotlin-toolchain.org/dev/), [Compose Multiplatform](https://kotlinlang.org/compose-multiplatform/), [Kotlin/Wasm](https://kotl.in/wasm/).
+- Budowanie wszystkich modułów (Android + Web): `./kotlin build`
+- Testy jednostkowe (bez wywołań prawdziwego API, na Android JVM i WasmJs): `./kotlin test`
+- Uruchomienie Androida: `./kotlin run -m androidApp`
+- Uruchomienie Web: `./kotlin run -m webApp`
