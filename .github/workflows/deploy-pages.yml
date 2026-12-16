@@ -1,0 +1,76 @@
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KOTLIN_CLI_NO_WELCOME_BANNER: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Binaryen (wasm-opt)
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+
+      - name: Cache Kotlin CLI & Amper dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/JetBrains/Kotlin
+            ~/.cache/Amper
+          key: kotlin-amper-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'project.yaml', '**/module.yaml', 'templates/*.yaml') }}
+          restore-keys: |
+            kotlin-amper-${{ runner.os }}-
+
+      - name: Build PWA bundle
+        run: |
+          chmod +x ./kotlin ./build-pwa.sh
+          ./build-pwa.sh
+          touch build/pwa/.nojekyll
+
+      - name: Verify PWA output
+        run: |
+          ls -lh build/pwa/
+          for f in index.html manifest.json serviceWorker.js webApp.wasm skiko.wasm; do
+            test -f "build/pwa/$f" || { echo "Missing required PWA file: $f" >&2; exit 1; }
+          done
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pwa
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

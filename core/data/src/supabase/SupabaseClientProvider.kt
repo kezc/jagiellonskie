@@ -22,7 +22,9 @@ object SupabaseClientProvider {
             supabaseUrl = env.url,
             supabaseKey = env.publishableKey,
         ) {
-            install(Auth)
+            install(Auth) {
+                configurePlatformAuth()
+            }
             install(Postgrest)
             install(Realtime)
         }

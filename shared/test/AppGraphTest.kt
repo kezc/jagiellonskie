@@ -37,7 +37,8 @@ interface TestDiGraph {
     @Provides
     fun provideAuthRepository(): AuthRepository = object : AuthRepository {
         override val authState: Flow<AuthState> = MutableStateFlow(AuthState.Unauthenticated)
-        override suspend fun signIn(email: String, password: String): Result<Unit> = Result.success(Unit)
+        override suspend fun sendMagicLink(email: String): Result<Unit> = Result.success(Unit)
+        override suspend fun verifyEmailOtp(email: String, code: String): Result<Unit> = Result.success(Unit)
         override suspend fun signOut(): Result<Unit> = Result.success(Unit)
     }
 

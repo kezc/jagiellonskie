@@ -1,6 +1,15 @@
 package com.wojtek.jagiellonskie.data.supabase
 
+import io.github.jan.supabase.auth.AuthConfig
+
 expect val defaultLocalSupabaseUrl: String
+
+expect fun AuthConfig.configurePlatformAuth()
+
+expect fun authRedirectUrl(): String?
+
+const val ANDROID_AUTH_SCHEME = "jagiellonskie"
+const val ANDROID_AUTH_HOST = "login-callback"
 
 sealed class SupabaseEnvironment(
     val url: String,

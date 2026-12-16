@@ -35,12 +35,17 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `validates email and password before calling repository`() = runTest(testDispatcher) {
-        var called = false
+    fun `validates email and otp code before calling repository`() = runTest(testDispatcher) {
+        var sentEmail: String? = null
+        var verifiedPair: Pair<String, String>? = null
         val repo = object : AuthRepository {
             override val authState: Flow<AuthState> = MutableStateFlow(AuthState.Unauthenticated)
-            override suspend fun signIn(email: String, password: String): Result<Unit> {
-                called = true
+            override suspend fun sendMagicLink(email: String): Result<Unit> {
+                sentEmail = email
+                return Result.success(Unit)
+            }
+            override suspend fun verifyEmailOtp(email: String, code: String): Result<Unit> {
+                verifiedPair = email to code
                 return Result.success(Unit)
             }
             override suspend fun signOut(): Result<Unit> = Result.success(Unit)
@@ -48,45 +53,109 @@ class LoginViewModelTest {
 
         val vm = LoginViewModel(repo)
         vm.onEmailChanged("niepoprawny")
-        vm.signIn()
+        vm.sendMagicLink()
         assertNotNull(vm.uiState.value.errorMessage)
-        assertFalse(called)
+        assertNull(sentEmail)
+        assertEquals(LoginStep.ENTER_EMAIL, vm.uiState.value.step)
 
-        vm.onEmailChanged("dom@example.com")
-        vm.signIn() // empty password
-        assertNotNull(vm.uiState.value.errorMessage)
-        assertFalse(called)
-
-        vm.onPasswordChanged("tajne123")
-        vm.signIn()
+        vm.onEmailChanged("  dom@example.com  ")
+        vm.sendMagicLink()
         advanceUntilIdle()
 
-        assertTrue(called)
+        assertEquals("dom@example.com", sentEmail)
+        assertEquals(LoginStep.VERIFY_CODE, vm.uiState.value.step)
+        assertNull(vm.uiState.value.errorMessage)
+        assertTrue(vm.uiState.value.infoMessage.orEmpty().contains("dom@example.com"))
+
+        // Short OTP code should not call verifyEmailOtp
+        vm.onOtpCodeChanged("12 3")
+        assertEquals("123", vm.uiState.value.otpCode)
+        vm.verifyCode()
+        assertNotNull(vm.uiState.value.errorMessage)
+        assertNull(verifiedPair)
+
+        // Valid 6-digit code with spaces/dashes stripped
+        vm.onOtpCodeChanged("123-456")
+        assertEquals("123456", vm.uiState.value.otpCode)
+        vm.verifyCode()
+        advanceUntilIdle()
+
+        assertEquals("dom@example.com" to "123456", verifiedPair)
         assertNull(vm.uiState.value.errorMessage)
         assertFalse(vm.uiState.value.isLoading)
-        assertEquals("", vm.uiState.value.password)
+        assertEquals("", vm.uiState.value.otpCode)
     }
 
     @Test
-    fun `maps invalid credentials and network errors to Polish messages`() = runTest(testDispatcher) {
-        var nextError: Throwable = IllegalStateException("Invalid login credentials")
+    fun `supports resending magic link and changing email`() = runTest(testDispatcher) {
+        var sendCount = 0
         val repo = object : AuthRepository {
             override val authState: Flow<AuthState> = MutableStateFlow(AuthState.Unauthenticated)
-            override suspend fun signIn(email: String, password: String): Result<Unit> =
-                Result.failure(nextError)
+            override suspend fun sendMagicLink(email: String): Result<Unit> {
+                sendCount++
+                return Result.success(Unit)
+            }
+            override suspend fun verifyEmailOtp(email: String, code: String): Result<Unit> = Result.success(Unit)
             override suspend fun signOut(): Result<Unit> = Result.success(Unit)
         }
 
         val vm = LoginViewModel(repo)
         vm.onEmailChanged("dom@example.com")
-        vm.onPasswordChanged("zlehaslo")
-        vm.signIn()
+        vm.sendMagicLink()
         advanceUntilIdle()
-        assertEquals("Nieprawidłowy e-mail lub hasło.", vm.uiState.value.errorMessage)
+        assertEquals(1, sendCount)
+        assertEquals(LoginStep.VERIFY_CODE, vm.uiState.value.step)
 
-        nextError = IllegalStateException("Network timeout while connecting")
-        vm.signIn()
+        // Resend while on VERIFY_CODE
+        vm.sendMagicLink()
+        advanceUntilIdle()
+        assertEquals(2, sendCount)
+        assertTrue(vm.uiState.value.infoMessage.orEmpty().contains("nową wiadomość"))
+
+        // Change email resets to ENTER_EMAIL
+        vm.onOtpCodeChanged("123456")
+        vm.changeEmail()
+        assertEquals(LoginStep.ENTER_EMAIL, vm.uiState.value.step)
+        assertEquals("", vm.uiState.value.otpCode)
+        assertNull(vm.uiState.value.infoMessage)
+    }
+
+    @Test
+    fun `maps auth errors to Polish messages`() = runTest(testDispatcher) {
+        var nextSendError: Throwable? = IllegalStateException("Signups not allowed for otp")
+        var nextVerifyError: Throwable = IllegalStateException("Token has expired or is invalid")
+        val repo = object : AuthRepository {
+            override val authState: Flow<AuthState> = MutableStateFlow(AuthState.Unauthenticated)
+            override suspend fun sendMagicLink(email: String): Result<Unit> =
+                nextSendError?.let { Result.failure(it) } ?: Result.success(Unit)
+            override suspend fun verifyEmailOtp(email: String, code: String): Result<Unit> =
+                Result.failure(nextVerifyError)
+            override suspend fun signOut(): Result<Unit> = Result.success(Unit)
+        }
+
+        val vm = LoginViewModel(repo)
+        vm.onEmailChanged("nieznany@example.com")
+        vm.sendMagicLink()
+        advanceUntilIdle()
+        assertEquals("Ten adres e-mail nie ma dostępu do aplikacji.", vm.uiState.value.errorMessage)
+
+        nextSendError = IllegalStateException("over_email_send_rate_limit")
+        vm.sendMagicLink()
+        advanceUntilIdle()
+        assertEquals("Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.", vm.uiState.value.errorMessage)
+
+        nextSendError = IllegalStateException("Network timeout while connecting")
+        vm.sendMagicLink()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("Brak połączenia"))
+
+        // Move to verify step and test expired/invalid OTP error
+        nextSendError = null
+        vm.sendMagicLink()
+        advanceUntilIdle()
+        vm.onOtpCodeChanged("000000")
+        vm.verifyCode()
+        advanceUntilIdle()
+        assertEquals("Kod jest nieprawidłowy lub wygasł. Wyślij nowy link.", vm.uiState.value.errorMessage)
     }
 }

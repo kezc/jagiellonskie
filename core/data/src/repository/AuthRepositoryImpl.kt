@@ -1,11 +1,13 @@
 package com.wojtek.jagiellonskie.data.repository
 
+import com.wojtek.jagiellonskie.data.supabase.authRedirectUrl
 import com.wojtek.jagiellonskie.domain.model.AuthState
 import com.wojtek.jagiellonskie.domain.model.UserAccount
 import com.wojtek.jagiellonskie.domain.repository.AuthRepository
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.scan
@@ -47,11 +49,19 @@ class AuthRepositoryImpl(
             }
         }
 
-    override suspend fun signIn(email: String, password: String): Result<Unit> = runCatching {
-        client.auth.signInWith(Email) {
+    override suspend fun sendMagicLink(email: String): Result<Unit> = runCatching {
+        client.auth.signInWith(OTP, redirectUrl = authRedirectUrl()) {
             this.email = email.trim()
-            this.password = password
+            createUser = false
         }
+    }
+
+    override suspend fun verifyEmailOtp(email: String, code: String): Result<Unit> = runCatching {
+        client.auth.verifyEmailOtp(
+            type = OtpType.Email.EMAIL,
+            email = email.trim(),
+            token = code.trim(),
+        )
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {

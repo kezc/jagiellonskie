@@ -15,6 +15,7 @@ import com.wojtek.jagiellonskie.data.store.ShoppingStoreHolder
 import com.wojtek.jagiellonskie.domain.model.AuthState
 import com.wojtek.jagiellonskie.domain.model.ShoppingCategory
 import com.wojtek.jagiellonskie.domain.usecase.AddRecipeIngredientsToShoppingListUseCase
+import com.wojtek.jagiellonskie.feature.auth.LoginStep
 import com.wojtek.jagiellonskie.feature.auth.LoginViewModel
 import com.wojtek.jagiellonskie.feature.recipes.EditableIngredientRow
 import com.wojtek.jagiellonskie.feature.recipes.RecipesScreenMode
@@ -24,7 +25,9 @@ import io.github.jan.supabase.SupabaseClient
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -88,6 +91,10 @@ private class E2EStack(
     suspend fun close() {
         viewModelStore.clear()
         client.close()
+        // Let Store5's StoreRealActor finish closing on Dispatchers.Default before Dispatchers.resetMain().
+        withContext(Dispatchers.Default) {
+            delay(50)
+        }
     }
 }
 
@@ -112,16 +119,31 @@ class HttpEndToEndTest {
             val stack = E2EStack(server.createClient(), kvStore)
 
             try {
-                // 1. Login failure over real Supabase Auth HTTP -> Polish error
-                stack.loginViewModel.onEmailChanged("wojtek@dom.pl")
-                stack.loginViewModel.onPasswordChanged("wrongpass")
-                stack.loginViewModel.signIn()
-                val failedLogin = stack.loginViewModel.uiState.first { !it.isLoading && it.errorMessage != null }
-                assertEquals("Nieprawidłowy e-mail lub hasło.", failedLogin.errorMessage)
+                // 1. Unknown email rejected by Supabase /auth/v1/otp (create_user = false) -> Polish error
+                stack.loginViewModel.onEmailChanged("obcy@dom.pl")
+                stack.loginViewModel.sendMagicLink()
+                val rejectedEmail = stack.loginViewModel.uiState.first { !it.isLoading && it.errorMessage != null }
+                assertEquals("Ten adres e-mail nie ma dostępu do aplikacji.", rejectedEmail.errorMessage)
 
-                // 2. Login success over real Supabase Auth HTTP -> Authenticated state
-                stack.loginViewModel.onPasswordChanged("sekret123")
-                stack.loginViewModel.signIn()
+                // 2. Known email -> POST /auth/v1/otp -> advances to VERIFY_CODE
+                stack.loginViewModel.onEmailChanged("wojtek@dom.pl")
+                stack.loginViewModel.sendMagicLink()
+                val verifyStep = stack.loginViewModel.uiState.first { !it.isLoading && it.step == LoginStep.VERIFY_CODE }
+                assertTrue(verifyStep.infoMessage.orEmpty().contains("wojtek@dom.pl"))
+                assertTrue(
+                    server.recordedRequests.any { it.method == HttpMethod.Post && it.path.endsWith("/auth/v1/otp") },
+                    "Expected POST /auth/v1/otp request",
+                )
+
+                // 3. Wrong OTP code -> POST /auth/v1/verify -> Polish error
+                stack.loginViewModel.onOtpCodeChanged("000000")
+                stack.loginViewModel.verifyCode()
+                val failedOtp = stack.loginViewModel.uiState.first { !it.isLoading && it.errorMessage != null }
+                assertEquals("Kod jest nieprawidłowy lub wygasł. Wyślij nowy link.", failedOtp.errorMessage)
+
+                // 4. Valid OTP code -> POST /auth/v1/verify -> Authenticated state
+                stack.loginViewModel.onOtpCodeChanged("123456")
+                stack.loginViewModel.verifyCode()
                 val authState = stack.authRepository.authState.first { it is AuthState.Authenticated }
                 assertEquals("wojtek@dom.pl", (authState as AuthState.Authenticated).user.email)
 
@@ -264,7 +286,8 @@ class HttpEndToEndTest {
             val stack = E2EStack(server.createClient(), kvStore)
 
             try {
-                assertTrue(stack.authRepository.signIn("partner@dom.pl", "sekret456").isSuccess)
+                assertTrue(stack.authRepository.sendMagicLink("partner@dom.pl").isSuccess)
+                assertTrue(stack.authRepository.verifyEmailOtp("partner@dom.pl", "654321").isSuccess)
                 stack.recipesViewModel
                 server.requestsFlow.first { requests ->
                     requests.any { it.method == HttpMethod.Get && it.path.endsWith("/rest/v1/recipes") }

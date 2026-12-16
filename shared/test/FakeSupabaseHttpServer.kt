@@ -51,8 +51,8 @@ data class RecordedHttpRequest(
  */
 class FakeSupabaseHttpServer(
     private val validAccounts: Map<String, String> = mapOf(
-        "wojtek@dom.pl" to "sekret123",
-        "partner@dom.pl" to "sekret456",
+        "wojtek@dom.pl" to "123456",
+        "partner@dom.pl" to "654321",
     ),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -101,7 +101,8 @@ class FakeSupabaseHttpServer(
             )
         } else {
             when {
-                path.endsWith("/auth/v1/token") -> handleSignIn(request)
+                path.endsWith("/auth/v1/otp") -> handleSendOtp(request)
+                path.endsWith("/auth/v1/verify") -> handleVerifyOtp(request)
                 path.endsWith("/auth/v1/logout") -> respond("", HttpStatusCode.NoContent, jsonHeaders)
                 path.endsWith("/rest/v1/shopping_items") -> handleShoppingItems(request)
                 path.endsWith("/rest/v1/recipes") -> handleRecipes(request)
@@ -125,15 +126,34 @@ class FakeSupabaseHttpServer(
         return response
     }
 
-    private fun MockRequestHandleScope.handleSignIn(request: HttpRequestData): HttpResponseData {
+    private fun MockRequestHandleScope.handleSendOtp(request: HttpRequestData): HttpResponseData {
         val body = readBodyJson(request).jsonObject
         val email = body["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val password = body["password"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val createUser = body["create_user"]?.jsonPrimitive?.booleanOrNull ?: true
 
-        if (validAccounts[email] != password) {
+        if (email !in validAccounts) {
+            return if (!createUser) {
+                respond(
+                    content = """{"code":422,"error_code":"signup_disabled","msg":"Signups not allowed for otp"}""",
+                    status = HttpStatusCode.UnprocessableEntity,
+                    headers = jsonHeaders,
+                )
+            } else {
+                respond("{}", HttpStatusCode.OK, jsonHeaders)
+            }
+        }
+        return respond("{}", HttpStatusCode.OK, jsonHeaders)
+    }
+
+    private fun MockRequestHandleScope.handleVerifyOtp(request: HttpRequestData): HttpResponseData {
+        val body = readBodyJson(request).jsonObject
+        val email = body["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val token = body["token"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+        if (validAccounts[email] != token) {
             return respond(
-                content = """{"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials","error":"invalid_grant","error_description":"Invalid login credentials"}""",
-                status = HttpStatusCode.BadRequest,
+                content = """{"code":403,"error_code":"otp_expired","msg":"Token has expired or is invalid"}""",
+                status = HttpStatusCode.Forbidden,
                 headers = jsonHeaders,
             )
         }

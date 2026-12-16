@@ -21,6 +21,15 @@ module.exports = {
   // by Store5 + localStorage.
   swDest: "build/pwa/serviceWorker.js",
 
+  // Ignore Supabase magic-link / OAuth callback & error query params when matching
+  // precached index.html so returning from an auth link always loads the app shell.
+  ignoreURLParametersMatching: [
+    /^code$/,
+    /^error/,
+    /^utm_/,
+    /^fbclid$/,
+  ],
+
   skipWaiting: true,
   clientsClaim: true,
   cleanupOutdatedCaches: true,

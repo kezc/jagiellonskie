@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.Flow
 interface AuthRepository {
     val authState: Flow<AuthState>
 
-    suspend fun signIn(email: String, password: String): Result<Unit>
+    suspend fun sendMagicLink(email: String): Result<Unit>
+
+    suspend fun verifyEmailOtp(email: String, code: String): Result<Unit>
 
     suspend fun signOut(): Result<Unit>
 }
