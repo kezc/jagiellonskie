@@ -99,6 +99,7 @@ private fun MainShell(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HomeTab.SHOPPING) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    val pwaUpdateAvailable = rememberPwaUpdateAvailable()
     val scope = rememberCoroutineScope()
 
     val shoppingViewModel = viewModel(key = "shopping-${user.id}") {
@@ -159,6 +160,12 @@ private fun MainShell(
                         TopAppBar(
                             title = { Text(topTitle) },
                             actions = {
+                                if (pwaUpdateAvailable) {
+                                    TextButton(onClick = ::applyPwaUpdate) {
+                                        Icon(AppIcons.Refresh, contentDescription = null)
+                                        Text("Nowa wersja", modifier = Modifier.padding(start = 6.dp))
+                                    }
+                                }
                                 IconButton(onClick = { showLogoutDialog = true }) {
                                     Icon(AppIcons.Logout, contentDescription = "Wyloguj")
                                 }
@@ -188,6 +195,12 @@ private fun MainShell(
                     TopAppBar(
                         title = { Text(topTitle) },
                         actions = {
+                            if (pwaUpdateAvailable) {
+                                TextButton(onClick = ::applyPwaUpdate) {
+                                    Icon(AppIcons.Refresh, contentDescription = null)
+                                    Text("Nowa wersja", modifier = Modifier.padding(start = 6.dp))
+                                }
+                            }
                             IconButton(onClick = { showLogoutDialog = true }) {
                                 Icon(AppIcons.Logout, contentDescription = "Wyloguj")
                             }

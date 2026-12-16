@@ -35,4 +35,5 @@ Aplikacja Kotlin Multiplatform (**Android + WebAssembly**) dla 2-osobowego gospo
 - Budowanie wszystkich modułów (Android + Web): `./kotlin build`
 - Testy jednostkowe (bez wywołań prawdziwego API, na Android JVM i WasmJs): `./kotlin test`
 - Uruchomienie Androida: `./kotlin run -m androidApp`
-- Uruchomienie Web: `./kotlin run -m webApp`
+- Uruchomienie Web (dev): `./kotlin run -m webApp`
+- Budowanie wersji produkcyjnej PWA (WasmJs Release + Workbox Service Worker → `build/pwa/`): `./build-pwa.sh`
