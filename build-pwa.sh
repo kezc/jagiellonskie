@@ -33,6 +33,33 @@ fi
 # Remove any leftover source maps or markdown docs from vendors/
 find "$PWA_DIR/vendors" -type f \( -name "*.map" -o -name "*.md" -o -name "*.d.ts" -o -name "*.flow.js" \) -delete 2>/dev/null || true
 
+# Workaround for Safari/WebKit Proper Tail Call JIT bug (WebKit #329421 / CMP-10986 / SKIKO-1230):
+# skiko.mjs exports lazy wrappers like `export let X = (...a) => (X = loadedWasm._["X"])(...a)`.
+# Safari optimizes these strict-mode arrow functions as proper tail calls into Wasm, which corrupts
+# f32/f64 arguments into NaN/0 and causes a silent blank screen on iOS Safari.
+# Wrapping the return in try/finally disables tail-call optimization per ECMAScript spec.
+if [ -f "$PWA_DIR/skiko.mjs" ]; then
+  node -e '
+    const fs = require("fs");
+    const file = process.argv[1];
+    const src = fs.readFileSync(file, "utf8");
+    let count = 0;
+    const out = src.replace(
+      /^export let (\w+) = \(\.\.\.a\) => \(\1 = loadedWasm\._\["\1"\]\)\(\.\.\.a\)$/gm,
+      (_, name) => {
+        count++;
+        return `export let ${name} = (...a) => { try { return (${name} = loadedWasm._["${name}"])(...a); } finally {} }`;
+      }
+    );
+    if (count > 0) {
+      fs.writeFileSync(file, out, "utf8");
+      console.log(`   Patched ${count} skiko.mjs tail-call wrappers for iOS Safari (CMP-10986)`);
+    } else {
+      console.log("   Note: no skiko.mjs tail-call wrappers found (likely already fixed upstream)");
+    }
+  ' "$PWA_DIR/skiko.mjs"
+fi
+
 echo "3/4 Optimizing WebAssembly..."
 if command -v wasm-opt >/dev/null 2>&1; then
   BEFORE_BYTES=$(wc -c < "$PWA_DIR/webApp.wasm" | tr -d ' ')
